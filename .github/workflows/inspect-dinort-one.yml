@@ -61,6 +61,67 @@ jobs:
           (repo / "DINORT-ONE-ARCHIVE-INSPECTION.md").write_text("\n".join(lines), encoding="utf-8")
           print("Inspected", len(archives), "archive(s).")
           PY
+      - name: Safely extract ZIP sources into isolated directories
+        shell: bash
+        run: |
+          python3 <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile, BadZipFile
+          import shutil, stat, tarfile
+          root = Path.cwd()
+          out = Path("/tmp/dinort-one-archives")
+          out.mkdir(parents=True, exist_ok=True)
+          skipped = []
+          for archive in sorted(root.glob("*.zip")):
+              dest = out / archive.stem.replace("/", "_")
+              dest.mkdir(parents=True, exist_ok=True)
+              with ZipFile(archive) as z:
+                  infos = z.infolist()
+                  expanded = sum(i.file_size for i in infos)
+                  if len(infos) > 150000 or expanded > 1500000000:
+                      raise SystemExit(f"Archive exceeds extraction safety limits: {archive.name}")
+                  for info in infos:
+                      raw = info.filename
+                      pp = PurePosixPath(raw)
+                      if not raw or pp.is_absolute() or ".." in pp.parts:
+                          skipped.append(f"{archive.name}: unsafe path: {raw[:160]}")
+                          continue
+                      lower_parts = [p.lower() for p in pp.parts]
+                      if any(p in {"node_modules",".git",".next","dist","build","coverage",".turbo",".cache","__pycache__"} for p in lower_parts):
+                          continue
+                      base = pp.name.lower()
+                      if (base.startswith(".env") and base not in {".env.example",".env.sample",".env.template"}) or base in {".npmrc",".yarnrc",".pypirc","credentials.json","service-account.json"} or base.endswith((".pem",".key",".p12",".pfx",".jks",".keystore")):
+                          skipped.append(f"{archive.name}: sensitive file excluded: {raw[:160]}")
+                          continue
+                      mode = (info.external_attr >> 16) & 0o170000
+                      if mode == stat.S_IFLNK:
+                          skipped.append(f"{archive.name}: symlink excluded: {raw[:160]}")
+                          continue
+                      target = dest.joinpath(*pp.parts)
+                      resolved = target.resolve()
+                      if out.resolve() not in resolved.parents and resolved != out.resolve():
+                          skipped.append(f"{archive.name}: traversal excluded: {raw[:160]}")
+                          continue
+                      if info.is_dir():
+                          target.mkdir(parents=True, exist_ok=True)
+                      else:
+                          target.parent.mkdir(parents=True, exist_ok=True)
+                          with z.open(info) as src, target.open("wb") as dst:
+                              shutil.copyfileobj(src,dst)
+          (out / "EXTRACTION-SECURITY-NOTES.txt").write_text("\\n".join(skipped) if skipped else "No unsafe entries or secret-file paths detected.", encoding="utf-8")
+          bundle = Path("/tmp/dinort-one-extracted-sources.tar.gz")
+          with tarfile.open(bundle, "w:gz") as tar:
+              tar.add(out, arcname="dinort-one-archives")
+          print(f"Extracted {len(list(root.glob('*.zip')))} archives into separate folders.")
+          print(f"Compressed source bundle: {bundle.stat().st_size:,} bytes")
+          PY
+      - name: Upload extracted source archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: dinort-one-extracted-sources
+          path: /tmp/dinort-one-extracted-sources.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Commit inspection report
         shell: bash
         run: |
