@@ -233,7 +233,7 @@ export default function AiPage() {
             <option value="fr">Français</option>
             <option value="sw">Kiswahili</option>
           </select>
-          <Button type="button" variant="outline" disabled={busy || transcribing} onClick={recording ? stopRecording : startRecording}>
+          <Button type="button" variant="secondary" disabled={busy || transcribing} onClick={recording ? stopRecording : startRecording}>
             {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             {recording ? "Hagarika gufata ijwi" : transcribing ? "Guhindura ijwi..." : "Baza ukoresheje ijwi"}
           </Button>
