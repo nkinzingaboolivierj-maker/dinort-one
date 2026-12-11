@@ -1,6 +1,4 @@
 // DINORT ONE AI Gateway: primary + failover providers and true token streaming.
-import type { ChatCompletionChunk } from "openai";
-
 export type AiProvider = "mock" | "openai" | "anthropic" | "google";
 export interface AiRequest { agent: string; taskType: string; input: any; userId?: string; }
 export interface AiResponse {
@@ -187,7 +185,7 @@ async function openAiTextStream(req: AiRequest): Promise<AsyncIterable<string>> 
     stream: true,
   });
   return (async function* () {
-    for await (const chunk of stream as AsyncIterable<ChatCompletionChunk>) {
+    for await (const chunk of stream as AsyncIterable<any>) {
       const delta = chunk.choices?.[0]?.delta?.content;
       if (typeof delta === "string" && delta) yield delta;
     }
