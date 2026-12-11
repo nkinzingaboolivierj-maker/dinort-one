@@ -14,6 +14,8 @@ ENV NEXT_IGNORE_INCORRECT_LOCKFILE=1
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json package-lock.json ./
+# The package's postinstall runs prisma generate, so the schema must exist first.
+COPY prisma ./prisma
 RUN npm ci --include=optional --no-audit --no-fund
 
 COPY . .
