@@ -76,7 +76,7 @@ Plans and prices live in code (`PLAN_PRICES`, minor units) so a webhook can neve
 | Variable | Notes |
 |---|---|
 | `AI_PROVIDER` | `mock` \| `openai` \| `anthropic` \| `google`. `mock` produces deterministic assessments so the whole product is testable offline. |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_AI_API_KEY` | Provider keys. |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_AI_API_KEY` or `GEMINI_API_KEY` | Provider keys. Either Google key name is accepted. |
 
 ## Optional services
 
@@ -107,4 +107,7 @@ The policy is defined in `src/middleware.ts`; the `script-src 'unsafe-inline'` e
 
 The central `/ai` chat streams text as it is generated (SSE) from the selected provider. Set `AI_PROVIDER=openai` and `AI_PROVIDER_FALLBACKS=google,anthropic` to use OpenAI first, then the other configured providers if the primary request cannot be established or fails. `GEMINI_API_KEY` is accepted as an alias for `GOOGLE_AI_API_KEY`.
 
-The authenticated `POST /api/v1/ai/voice` endpoint streams ElevenLabs MP3 audio for a supplied text. The web chat exposes a listen action for assistant replies. Uploaded audio/video transcription can use Deepgram by setting `TRANSCRIPTION_PROVIDER=deepgram`. This is batch transcription of an uploaded asset; it does not by itself provide live microphone streaming. Provider usage is billable according to each provider account. Keep all keys server-side in Railway Variables.
+The authenticated `POST /api/v1/ai/voice` endpoint streams ElevenLabs MP3 audio for assistant replies. The web chat has a listen action and uses `eleven_v4` by default, which supports Kinyarwanda. A push-to-talk microphone action sends a short recording to `POST /api/v1/ai/transcribe`; Deepgram Nova-3 returns the transcript in Kinyarwanda, English, French or Swahili, and the learner can review it before sending it to the AI chat. Uploaded media transcription can also use Deepgram by setting `TRANSCRIPTION_PROVIDER=deepgram`. This microphone flow is turn-based (record → transcribe → send), not an always-open full-duplex phone call. Provider usage is billable according to each provider account. Keep all keys server-side in Railway Variables.
+
+
+Provider model defaults: OpenAI `gpt-4o-mini`, Gemini `gemini-3.8-flash`, Claude `claude-haiku-5-5`. Speech output defaults to ElevenLabs `eleven_v4` so Kinyarwanda can be generated. Speech input uses Deepgram `nova-3` with a selectable language.

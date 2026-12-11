@@ -34,7 +34,7 @@ export function resolveAiProviderChain(env: NodeJS.ProcessEnv = process.env): Ai
 
 export function providerModel(provider: AiProvider, env: NodeJS.ProcessEnv = process.env): string {
   if (provider === "google") return env.GEMINI_MODEL || "gemini-3.8-flash";
-  if (provider === "anthropic") return env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+  if (provider === "anthropic") return env.ANTHROPIC_MODEL || "claude-haiku-5-5";
   return env.AI_MODEL_DEFAULT || "gpt-4o-mini";
 }
 

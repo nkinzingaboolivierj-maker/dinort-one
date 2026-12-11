@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const voiceId = typeof body?.voiceId === "string" && /^[a-zA-Z0-9_-]{5,80}$/.test(body.voiceId)
     ? body.voiceId
     : process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID;
-  const modelId = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
+  const modelId = process.env.ELEVENLABS_MODEL || "eleven_v4";
 
   try {
     const upstream = await fetch(
