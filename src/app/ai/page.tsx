@@ -195,7 +195,7 @@ export default function AiPage() {
         <h1 className="text-3xl font-bold tracking-tight">DINORT AI</h1>
         <p className="mt-2 max-w-2xl text-muted">
           Umufasha wa DINORT ONE ushobora kuganira mu nyandiko no mu ijwi, agasubiza buhoro buhoro kandi akagufasha kwiga, gukora no kubona amahirwe.
-          Ibyemezo bya nyuma ku buhanga biguma mu maboko y'abantu babifitiye ububasha.
+          Ibyemezo bya nyuma ku buhanga biguma mu maboko y&apos;abantu babifitiye ububasha.
         </p>
       </div>
       <Card className="flex min-h-[480px] flex-col">
