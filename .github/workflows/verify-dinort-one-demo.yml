@@ -1,0 +1,84 @@
+name: Verify DINORT ONE demo source
+
+on:
+  push:
+    branches: [dinort-one-demo]
+    paths:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_owner_password
+          POSTGRES_DB: dinort_one
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dinort_one"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:ci_owner_password@localhost:5432/dinort_one?schema=public
+      DIRECT_DATABASE_URL: postgresql://postgres:ci_owner_password@localhost:5432/dinort_one?schema=public
+      APP_DATABASE_URL: postgresql://dinort_app_local:ci_runtime_password@localhost:5432/dinort_one?schema=public
+      REDIS_URL: redis://localhost:6379
+      REDIS_TEST_URL: redis://localhost:6379
+      NEXTAUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ci-only-not-a-real-secret
+      MFA_ENCRYPTION_KEY: Y2ktb25seS1ub3QtYS1yZWFsLWtleS1jaS1vbmx5LTMya2V5IQ==
+      AI_PROVIDER: mock
+      TRANSCRIPTION_PROVIDER: mock
+      PAYMENTS_MODE: test
+      NODE_ENV: test
+      SEED_DEMO_DATA: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Apply migrations to disposable CI database
+        run: npx prisma migrate deploy
+      - name: Create least-privilege CI runtime login
+        shell: bash
+        run: |
+          PGPASSWORD=ci_owner_password psql "postgresql://postgres@localhost:5432/dinort_one" <<'SQL'
+          CREATE ROLE dinort_app_local LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOBYPASSRLS PASSWORD 'ci_runtime_password';
+          GRANT dinort_app TO dinort_app_local;
+          GRANT USAGE ON SCHEMA public TO dinort_app_local;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dinort_app_local;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO dinort_app_local;
+          REVOKE CREATE ON SCHEMA public FROM dinort_app_local;
+          SQL
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Test suite with PostgreSQL and Redis
+        run: npm test
+      - name: Production build
+        env:
+          NODE_ENV: production
+        run: npm run build
