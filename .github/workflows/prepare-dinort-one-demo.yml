@@ -1,0 +1,121 @@
+name: Prepare DINORT ONE demo source branch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prepare-dinort-one-demo.yml"
+      - "DINORT-ONE-NIA-CONVERSATIONAL-PROJECT.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-demo-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract the selected DINORT ONE application safely
+        shell: bash
+        run: |
+          python3 <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil, stat
+
+          archive = Path("DINORT-ONE-NIA-CONVERSATIONAL-PROJECT.zip")
+          if not archive.is_file():
+              raise SystemExit("Selected NIA source archive is missing.")
+
+          prefix = PurePosixPath("DINORT-ONE/dinort-one/")
+          blocked = {"node_modules", ".git", ".next", "dist", "build", "coverage", ".turbo", ".cache", "__pycache__"}
+          copied = 0
+          skipped = []
+          with ZipFile(archive) as z:
+              for info in z.infolist():
+                  raw = info.filename
+                  p = PurePosixPath(raw)
+                  if not raw or p.is_absolute() or ".." in p.parts:
+                      skipped.append(raw[:160])
+                      continue
+                  if p.parts[:2] != prefix.parts[:2]:
+                      continue
+                  rel = PurePosixPath(*p.parts[2:])
+                  if not rel.parts:
+                      continue
+                  if any(part.lower() in blocked for part in rel.parts):
+                      continue
+                  base = rel.name.lower()
+                  if ((base.startswith(".env") and base not in {".env.example", ".env.sample", ".env.template"})
+                      or base in {".npmrc", ".yarnrc", ".pypirc", "credentials.json", "service-account.json"}
+                      or base.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"))):
+                      skipped.append(str(rel))
+                      continue
+                  if ((info.external_attr >> 16) & 0o170000) == stat.S_IFLNK:
+                      skipped.append(str(rel))
+                      continue
+                  dest = Path(".").joinpath(*rel.parts)
+                  resolved = dest.resolve()
+                  if Path(".").resolve() not in resolved.parents and resolved != Path(".").resolve():
+                      skipped.append(str(rel))
+                      continue
+                  if info.is_dir():
+                      dest.mkdir(parents=True, exist_ok=True)
+                      continue
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(info) as src, dest.open("wb") as out:
+                      shutil.copyfileobj(src, out)
+                  copied += 1
+
+          if not Path("package.json").is_file() or not Path("src/app").is_dir() or not Path("prisma/schema.prisma").is_file():
+              raise SystemExit("Extracted source is incomplete: expected package.json, src/app and prisma/schema.prisma.")
+          Path("SOURCE-EXTRACTION-REPORT.md").write_text(
+              "# DINORT ONE source extraction\n\n"
+              "- Source archive: DINORT-ONE-NIA-CONVERSATIONAL-PROJECT.zip\n"
+              "- Selected app: DINORT-ONE/dinort-one\n"
+              f"- Files extracted: {copied}\n"
+              f"- Sensitive or unsafe paths excluded: {len(skipped)}\n"
+              "- This branch contains the extracted Next.js application source.\n",
+              encoding="utf-8"
+          )
+          print(f"Extracted {copied} application files; excluded {len(skipped)} unsafe/sensitive paths.")
+          PY
+
+      - name: Remove source archives from demo branch
+        shell: bash
+        run: |
+          rm -f ./*.zip
+
+      - name: Add demo deployment disclosure
+        shell: bash
+        run: |
+          cat > DINORT-ONE-DEPLOYMENT-STATUS.md <<'EOF'
+          # DINORT ONE — Demonstration deployment
+
+          This branch is prepared for a controlled academic demonstration, not a production release.
+
+          Before inviting external users, configure an isolated staging database, a least-privilege runtime database role, secure secrets, HTTPS, storage, backups, monitoring, and an administrator account created through the documented bootstrap.
+
+          The source audit reports that many API routes have not yet been exercised with authenticated sessions and tenant context is not resolved in every data route. Do not load real student, lecturer, institution, or employer data. Use synthetic demo records only.
+
+          Defaults for this demonstration must remain AI_PROVIDER=mock and PAYMENTS_MODE=test until real providers are independently configured and verified. Competency verification remains human-reviewed; payment must never buy verification.
+
+          See docs/FINAL_REPORT.md, docs/GO_LIVE_CHECKLIST.md, docs/SECURITY_REVIEW.md, and docs/PRODUCTION_DEPLOYMENT.md.
+          EOF
+
+      - name: Create isolated demo branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C dinort-one-demo
+          git add -A
+          git commit -m "Prepare DINORT ONE demo app from NIA source archive"
+          git push origin HEAD:refs/heads/dinort-one-demo
