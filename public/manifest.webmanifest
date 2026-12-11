@@ -1,0 +1,67 @@
+{
+  "name": "DINORT ONE \u2014 One Platform. Infinite Opportunities.",
+  "short_name": "DINORT",
+  "id": "/?source=pwa",
+  "start_url": "/dashboard?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0B1320",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "education",
+    "business",
+    "productivity",
+    "social"
+  ],
+  "description": "Learn \u2192 Build \u2192 Prove \u2192 Verify \u2192 Connect \u2192 Work \u2192 Grow. Global capability, learning, career, opportunity and AI ecosystem.",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Learn",
+      "url": "/learn",
+      "description": "Courses and learning paths"
+    },
+    {
+      "name": "Opportunities",
+      "url": "/opportunities",
+      "description": "Jobs, freelance, scholarships"
+    },
+    {
+      "name": "Career Passport",
+      "url": "/passport",
+      "description": "Your evidence-based passport"
+    },
+    {
+      "name": "AI",
+      "url": "/ai",
+      "description": "Ask DINORT AI"
+    }
+  ]
+}
