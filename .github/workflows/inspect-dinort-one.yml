@@ -1,0 +1,73 @@
+name: Inspect DINORT ONE archives
+
+on:
+  push:
+    branches: [main]
+    paths: ["*.zip", ".github/workflows/inspect-dinort-one.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Safely inspect all root ZIP archives
+        shell: bash
+        run: |
+          python3 <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile, BadZipFile
+          import json
+          repo = Path.cwd()
+          lines = ["# DINORT ONE archive inspection", ""]
+          archives = sorted(repo.glob("*.zip"))
+          if not archives:
+              raise SystemExit("No root ZIP archives found.")
+          for archive in archives:
+              lines += [f"## {archive.name}", ""]
+              try:
+                  with ZipFile(archive) as z:
+                      infos = z.infolist()
+                      lines += [f"- Entries: {len(infos)}", f"- Uncompressed bytes: {sum(i.file_size for i in infos):,}", ""]
+                      names = [i.filename for i in infos if not i.is_dir()]
+                      roots = sorted({PurePosixPath(n).parts[0] for n in names if PurePosixPath(n).parts})
+                      lines += ["- Top-level paths: " + ", ".join(roots[:60]), ""]
+                      manifests = []
+                      key_files = []
+                      for i in infos:
+                          p = PurePosixPath(i.filename)
+                          if p.name == "package.json" and len(p.parts) < 7:
+                              try:
+                                  data = json.loads(z.read(i).decode("utf-8"))
+                                  manifests.append((str(p), data))
+                              except Exception:
+                                  pass
+                          if p.name.lower() in {"readme.md","dockerfile","vercel.json","railway.json","railway.toml","pnpm-workspace.yaml","pnpm-lock.yaml","package-lock.json","yarn.lock","bun.lock"} or p.name == "schema.prisma":
+                              key_files.append(str(p))
+                      if manifests:
+                          lines += ["### package.json files", ""]
+                          for p, d in manifests[:50]:
+                              lines += [f"**{p}**", f"- name: {d.get('name')}", f"- version: {d.get('version')}", f"- packageManager: {d.get('packageManager')}", "- scripts: " + json.dumps(d.get("scripts",{}), ensure_ascii=False), ""]
+                      else:
+                          lines += ["- No package.json found.", ""]
+                      lines += ["### Key files", ""]
+                      lines += ["- " + x for x in key_files[:150]]
+                      lines += [""]
+              except BadZipFile:
+                  lines += ["**INVALID ZIP**", ""]
+          (repo / "DINORT-ONE-ARCHIVE-INSPECTION.md").write_text("\n".join(lines), encoding="utf-8")
+          print("Inspected", len(archives), "archive(s).")
+          PY
+      - name: Commit inspection report
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add DINORT-ONE-ARCHIVE-INSPECTION.md
+          if ! git diff --cached --quiet; then
+            git commit -m "Add DINORT ONE archive inspection report"
+            git push
+          fi
