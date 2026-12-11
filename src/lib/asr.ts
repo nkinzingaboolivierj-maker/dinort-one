@@ -29,7 +29,7 @@ export type Transcript = {
   processingMs?: number;
 };
 
-export type TranscriptionProvider = "local" | "openai" | "mock" | "none";
+export type TranscriptionProvider = "local" | "openai" | "deepgram" | "mock" | "none";
 
 export const LOCAL_MODELS: Record<string, string> = {
   "tiny.en": "Xenova/whisper-tiny.en",
@@ -43,6 +43,7 @@ export const LOCAL_MODELS: Record<string, string> = {
 export function transcriptionProvider(): TranscriptionProvider {
   const explicit = (process.env.TRANSCRIPTION_PROVIDER || "").toLowerCase().trim();
   if (explicit === "openai") return process.env.OPENAI_API_KEY ? "openai" : "none";
+  if (explicit === "deepgram") return process.env.DEEPGRAM_API_KEY ? "deepgram" : "none";
   if (explicit === "local" || explicit === "whisper" || explicit === "whisper-local") return "local";
   if (explicit === "mock") return "mock";
   if (explicit === "none" || explicit === "unavailable") return "none";
@@ -289,6 +290,60 @@ async function transcribeOpenai(filePath: string, language?: string): Promise<Tr
 }
 
 // ---------------------------------------------------------------------------
+// Deepgram (hosted) — pre-recorded speech-to-text for uploaded audio/video.
+// ---------------------------------------------------------------------------
+
+async function transcribeDeepgram(filePath: string, language?: string): Promise<Transcript> {
+  const started = Date.now();
+  const apiKey = process.env.DEEPGRAM_API_KEY;
+  if (!apiKey) throw new Error("DEEPGRAM_API_KEY is not configured");
+
+  const params = new URLSearchParams({
+    model: process.env.DEEPGRAM_STT_MODEL || "nova-3",
+    smart_format: "true",
+    punctuate: "true",
+    utterances: "true",
+  });
+  if (language && /^[a-z]{2}(-[A-Z]{2})?$/.test(language)) params.set("language", language);
+  else params.set("detect_language", "true");
+
+  const audio = await fs.readFile(filePath);
+  const response = await fetch("https://api.deepgram.com/v1/listen?" + params.toString(), {
+    method: "POST",
+    headers: { "Authorization": "Token " + apiKey, "Content-Type": "audio/wav" },
+    body: new Uint8Array(audio),
+    signal: AbortSignal.timeout(10 * 60 * 1000),
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 400);
+    throw new Error("Deepgram transcription failed (" + response.status + "): " + detail);
+  }
+
+  const result: any = await response.json();
+  const channel = result.results?.channels?.[0];
+  const alternative = channel?.alternatives?.[0];
+  const text = String(alternative?.transcript ?? "").trim();
+  const utterances = result.results?.utterances ?? [];
+  const segments: TranscriptSegment[] = utterances.map((item: any) => ({
+    startSec: Number(item.start ?? 0),
+    endSec: Number(item.end ?? item.start ?? 0),
+    text: String(item.transcript ?? "").trim(),
+  })).filter((item: TranscriptSegment) => item.text.length > 0);
+
+  return {
+    available: text.length > 0,
+    provider: "deepgram",
+    model: process.env.DEEPGRAM_STT_MODEL || "nova-3",
+    language: channel?.detected_language ?? language ?? "auto",
+    text,
+    segments: segments.length ? segments : text ? [{ startSec: 0, endSec: Number(result.metadata?.duration ?? 0), text }] : [],
+    words: text ? text.split(/\s+/).length : 0,
+    processingMs: Date.now() - started,
+    note: text ? undefined : "Deepgram did not detect speech in this media file.",
+  };
+}
+
+// ---------------------------------------------------------------------------
 // public entry point
 // ---------------------------------------------------------------------------
 
@@ -296,6 +351,7 @@ export async function transcribeAudio(filePath: string, options: { language?: st
   const provider = transcriptionProvider();
   try {
     if (provider === "openai") return await transcribeOpenai(filePath, options.language);
+    if (provider === "deepgram") return await transcribeDeepgram(filePath, options.language);
     if (provider === "local") return await transcribeLocal(filePath, options.language);
     if (provider === "mock") {
       return {

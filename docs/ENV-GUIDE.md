@@ -30,7 +30,7 @@ Start the worker with `npm run worker` (see `worker.ts`). It probes ffmpeg and r
 | `FFMPEG_PATH` | bundled `ffmpeg-static` | Set it if you already ship ffmpeg (smaller image). |
 | `LOCAL_STORAGE_DIR` | `./.data/storage` | Must be a **persistent** volume in production. |
 | `S3_*` | empty | Any S3-compatible store (AWS, R2, MinIO, Spaces). When set, uploads go to object storage and `/api/v1/files/...` redirects. |
-| `TRANSCRIPTION_PROVIDER` | `local` | `local` → **Whisper (ONNX) in-process, no key, audio never leaves the machine** (default). `openai` → hosted transcription. `none` → honest `available:false`. A voice-activity gate runs before the model, so silence/tone cannot produce an invented caption. |
+| `TRANSCRIPTION_PROVIDER` | `local` | `local` → **Whisper (ONNX) in-process, no key, audio never leaves the machine** (default). `openai` → OpenAI transcription. `deepgram` → Deepgram Nova-3 hosted transcription (`DEEPGRAM_API_KEY`). `none` → honest `available:false`. The local Whisper path retains its voice-activity gate. |
 | `TRANSCRIPTION_MODEL` | `tiny.en` | `tiny.en` \| `base.en` \| `tiny` \| `base`. Run `npm run models:fetch -- base` to upgrade. |
 | `TRANSCRIPTION_API_KEY` | — | Only for `TRANSCRIPTION_PROVIDER=openai`. |
 | `MODELS_DIR` | `./.models` | Where ONNX models are cached. Mount as a shared volume for web + worker. Fetch once with `npm run models:fetch` (~65 MB). |
@@ -101,3 +101,10 @@ Plans and prices live in code (`PLAN_PRICES`, minor units) so a webhook can neve
 | `CSP_MODE` | `enforce` | `enforce` sends the policy as a blocking header. `report-only` sends `Content-Security-Policy-Report-Only` (safe first deploy while you watch for violations). `off` disables the CSP header only — HSTS, COOP/CORP, `X-Frame-Options` and the rest are always sent. |
 
 The policy is defined in `src/middleware.ts`; the `script-src 'unsafe-inline'` exception is deliberate and explained in `docs/SECURITY.md`.
+
+
+## Live AI chat and voice
+
+The central `/ai` chat streams text as it is generated (SSE) from the selected provider. Set `AI_PROVIDER=openai` and `AI_PROVIDER_FALLBACKS=google,anthropic` to use OpenAI first, then the other configured providers if the primary request cannot be established or fails. `GEMINI_API_KEY` is accepted as an alias for `GOOGLE_AI_API_KEY`.
+
+The authenticated `POST /api/v1/ai/voice` endpoint streams ElevenLabs MP3 audio for a supplied text. The web chat exposes a listen action for assistant replies. Uploaded audio/video transcription can use Deepgram by setting `TRANSCRIPTION_PROVIDER=deepgram`. This is batch transcription of an uploaded asset; it does not by itself provide live microphone streaming. Provider usage is billable according to each provider account. Keep all keys server-side in Railway Variables.
