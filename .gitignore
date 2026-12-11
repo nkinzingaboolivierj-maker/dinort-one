@@ -1,0 +1,34 @@
+# dependencies
+node_modules
+.pnp
+.pnp.js
+
+# builds
+.next
+out
+dist
+build
+coverage
+
+# env — never commit secrets
+.env
+.env*.local
+*.pem
+*.key
+
+# logs
+*.log
+npm-debug.log*
+
+# local dev helpers
+pgdev.mjs
+.env.local
+
+# editor / os
+.DS_Store
+.idea
+.vscode
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

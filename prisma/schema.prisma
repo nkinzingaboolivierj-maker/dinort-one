@@ -1,0 +1,1156 @@
+// DINORT ONE — Production Database Schema
+// Learn → Build → Prove → Verify → Connect → Work → Grow
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Migrations run as the table owner; the application runs as a role without
+  // BYPASSRLS. Keeping them separate is what makes row-level security meaningful.
+  directUrl = env("DIRECT_DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+  REVIEWER
+  EMPLOYER
+  CREATOR
+  MENTOR
+}
+
+enum SkillStatus {
+  SELF_REPORTED
+  INFERRED
+  DEMONSTRATED
+  VERIFIED
+}
+
+enum SkillLevel {
+  BEGINNER
+  DEVELOPING
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum Visibility {
+  PRIVATE
+  EMPLOYERS_ONLY
+  PUBLIC
+  SHARED
+}
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MissionType {
+  PRACTICE
+  PROJECT
+  ASSESSMENT
+  REAL_WORLD
+  HIRING
+}
+
+enum SubmissionStatus {
+  PENDING
+  PROCESSING
+  ASSESSED
+  NEEDS_REVISION
+  APPROVED
+  REJECTED
+}
+
+enum OpportunityType {
+  JOB
+  FREELANCE
+  PROJECT
+  CONTRACT
+  INTERNSHIP
+  APPRENTICESHIP
+  VOLUNTEER
+  MENTORSHIP
+  SCHOLARSHIP
+  GRANT
+  COMPETITION
+  INCUBATOR
+  ACCELERATOR
+  INVESTOR
+  PARTNERSHIP
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+  FLEXIBLE
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  REVIEWING
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum CredentialStatus {
+  ACTIVE
+  REVOKED
+  SUPERSEDED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  CHARGEBACK
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum DisputeStatus {
+  OPEN
+  EVIDENCE
+  REVIEW
+  DECIDED
+  APPEALED
+  CLOSED
+}
+
+enum AiTaskStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  NEEDS_REVIEW
+}
+
+enum DataClass {
+  PUBLIC
+  INTERNAL
+  PRIVATE
+  SENSITIVE
+  RESTRICTED
+}
+
+enum AiDisclosure {
+  NONE
+  MINOR
+  SIGNIFICANT
+  MOSTLY_AI
+}
+
+model User {
+  id                    String                 @id @default(cuid())
+  email                 String                 @unique
+  passwordHash          String?
+  name                  String
+  role                  Role                   @default(USER)
+  emailVerified         DateTime?
+  image                 String?
+  locale                String                 @default("en")
+  timezone              String                 @default("UTC")
+  mfaEnabled            Boolean                @default(false)
+  mfaSecret             String?
+  isSuspended           Boolean                @default(false)
+  deletedAt             DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  profile               Profile?
+  skills                UserSkill[]
+  enrollments           Enrollment[]
+  submissions           Submission[]
+  evidence              Evidence[]
+  credentials           Credential[]
+  projects              Project[]              @relation("ProjectOwner")
+  projectMemberships    ProjectMember[]
+  experiences           Experience[]
+  applications          Application[]
+  organizations         OrganizationMember[]
+  posts                 Post[]
+  mentorships           Mentorship[]           @relation("Mentee")
+  mentorSessions        Mentorship[]           @relation("Mentor")
+  payments              Payment[]
+  wallet                Wallet?
+  subscription          Subscription?
+  notifications         Notification[]
+  reports               Report[]               @relation("Reporter")
+  reportsAgainst        Report[]               @relation("Reported")
+  disputes              Dispute[]              @relation("Disputant")
+  auditLogs             AuditLog[]
+  aiTasks               AiTask[]
+  placements            Placement[]
+  aiMemories            AiMemory[]
+  searchHistory         SearchHistory[]
+  savedSearches         SavedSearch[]
+  sessions              Session[]
+  devices               Device[]
+  goals                 Goal[]
+  mfaCredential         MfaCredential?
+  quizAttempts          QuizAttempt[]
+  lessonTaskSubmissions LessonTaskSubmission[]
+  tutorThreads          TutorThread[]
+  coursesCreated        Course[]               @relation("CourseCreator")
+  missionsCreated       Mission[]              @relation("MissionCreator")
+  reels                 PortfolioReel[]
+
+  @@index([email])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+}
+
+model Device {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String?
+  platform   String?
+  lastSeenAt DateTime?
+  trusted    Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+}
+
+model Profile {
+  id                 String     @id @default(cuid())
+  userId             String     @unique
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName        String
+  bio                String?    @db.Text
+  location           String?
+  country            String?
+  languages          String[]   @default([])
+  interests          String[]   @default([])
+  availability       String?
+  visibility         Visibility @default(PUBLIC)
+  accessibilityPrefs Json?      @default("{}")
+  learningPrefs      Json?      @default("{}")
+  professionalPrefs  Json?      @default("{}")
+  headline           String?
+  portfolioUrl       String?
+  updatedAt          DateTime   @updatedAt
+  createdAt          DateTime   @default(now())
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?  @db.Text
+  targetRole  String?
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Skill {
+  id                String             @id @default(cuid())
+  evidence          Evidence[]
+  name              String             @unique
+  slug              String             @unique
+  category          String?
+  description       String?            @db.Text
+  parentId          String?
+  parent            Skill?             @relation("SkillHierarchy", fields: [parentId], references: [id])
+  children          Skill[]            @relation("SkillHierarchy")
+  aliases           String[]           @default([])
+  industries        String[]           @default([])
+  prerequisites     Skill[]            @relation("Prerequisites")
+  prerequisiteOf    Skill[]            @relation("Prerequisites")
+  related           Skill[]            @relation("Related")
+  relatedOf         Skill[]            @relation("Related")
+  userSkills        UserSkill[]
+  courseSkills      CourseSkill[]
+  missionSkills     MissionSkill[]
+  opportunitySkills OpportunitySkill[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model UserSkill {
+  organizationId String?
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId     String
+  skill       Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  level       SkillLevel  @default(BEGINNER)
+  status      SkillStatus @default(SELF_REPORTED)
+  evidenceIds String[]    @default([])
+  verifiedAt  DateTime?
+  verifiedBy  String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([userId, skillId])
+}
+
+model Course {
+  id             String        @id @default(cuid())
+  title          String
+  slug           String        @unique
+  description    String?       @db.Text
+  creatorId      String?
+  creator        User?         @relation("CourseCreator", fields: [creatorId], references: [id])
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  status         CourseStatus  @default(DRAFT)
+  priceMinor     Int           @default(0)
+  currency       String        @default("USD")
+  isSponsored    Boolean       @default(false)
+  sponsorId      String?
+  modules        Module[]
+  skills         CourseSkill[]
+  enrollments    Enrollment[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model CourseSkill {
+  id       String @id @default(cuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  skillId  String
+  skill    Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, skillId])
+}
+
+model Module {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  order     Int      @default(0)
+  lessons   Lesson[]
+  createdAt DateTime @default(now())
+}
+
+model Lesson {
+  id          String           @id @default(cuid())
+  moduleId    String
+  module      Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title       String
+  type        String           @default("VIDEO")
+  contentUrl  String?
+  durationSec Int?
+  order       Int              @default(0)
+  isFree      Boolean          @default(false)
+  progress    LessonProgress[]
+  createdAt   DateTime         @default(now())
+
+  /// ── Teachable content ──────────────────────────────────────────────
+  /// A lesson without a body is a placeholder. Every lesson in the shipped
+  /// curriculum carries markdown, objectives, a worked example and a rubric
+  /// so the platform can actually teach instead of listing headings.
+  summary        String?          @db.Text
+  bodyMarkdown   String?          @db.Text
+  objectives     String[]         @default([])
+  keyTerms       Json?            @default("[]") // [{term, definition}]
+  workedExample  Json?            @default("{}") // {title, steps[], result}
+  commonMistakes Json?            @default("[]") // [{mistake, why, fix}]
+  readingMinutes Int              @default(8)
+  resources      LessonResource[]
+  quiz           Quiz?
+  tasks          LessonTask[]
+
+  @@index([moduleId, order])
+}
+
+/// A cited source for a lesson. Never links to a page we did not verify exists;
+/// where a stable canonical URL is unknown the row stores the reference instead.
+model LessonResource {
+  id       String  @id @default(cuid())
+  lessonId String
+  lesson   Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title    String
+  kind     String  @default("READING") // READING | VIDEO | TOOL | DATASET | BOOK | REFERENCE
+  href     String?
+  citation String? @db.Text
+  note     String? @db.Text
+  free     Boolean @default(true)
+  order    Int     @default(0)
+}
+
+/// A quiz is authored, versioned and scored. It is never generated at runtime,
+/// because a quiz the learner cannot audit is worth nothing as evidence.
+model Quiz {
+  id        String         @id @default(cuid())
+  lessonId  String         @unique
+  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title     String
+  passMark  Int            @default(70)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+  createdAt DateTime       @default(now())
+}
+
+model QuizQuestion {
+  id          String  @id @default(cuid())
+  quizId      String
+  quiz        Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  prompt      String  @db.Text
+  kind        String  @default("SINGLE") // SINGLE | MULTI | SHORT
+  options     Json    @default("[]") // [{key, label, correct, why}]
+  answerKey   Json    @default("[]") // for SHORT: accepted strings
+  explanation String? @db.Text
+  order       Int     @default(0)
+}
+
+model QuizAttempt {
+  organizationId String?
+  id        String   @id @default(cuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score     Int
+  passed    Boolean
+  answers   Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([userId, quizId])
+}
+
+/// A practice task a learner submits. Completing it produces evidence —
+/// which is the only route from "studied it" to "can do it".
+model LessonTask {
+  id          String @id @default(cuid())
+  lessonId    String
+  lesson      Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title       String
+  brief       String @db.Text
+  deliverable String @db.Text
+  rubric      Json   @default("[]") // [{criterion, weight, levels[]}]
+  effortMins  Int    @default(60)
+  order       Int    @default(0)
+}
+
+model LessonTaskSubmission {
+  organizationId String?
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String   @db.Text
+  link      String?
+  status    String   @default("SUBMITTED") // SUBMITTED | REVIEWED
+  feedback  String?  @db.Text
+  score     Int?
+  createdAt DateTime @default(now())
+
+  @@index([userId, taskId])
+}
+
+model LessonProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  lessonId    String
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+
+  @@unique([userId, lessonId])
+}
+
+model Enrollment {
+  organizationId String?
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progressPct Int       @default(0)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, courseId])
+}
+
+model Mission {
+  id               String         @id @default(cuid())
+  title            String
+  slug             String         @unique
+  description      String?        @db.Text
+  type             MissionType    @default(PRACTICE)
+  difficulty       String         @default("INTERMEDIATE")
+  estimatedMinutes Int?
+  rubric           Json?          @default("{}")
+  requirements     String?        @db.Text
+  creatorId        String?
+  creator          User?          @relation("MissionCreator", fields: [creatorId], references: [id])
+  organizationId   String?
+  organization     Organization?  @relation(fields: [organizationId], references: [id])
+  opportunityId    String?
+  status           CourseStatus   @default(DRAFT)
+  skills           MissionSkill[]
+  submissions      Submission[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model MissionSkill {
+  id        String  @id @default(cuid())
+  missionId String
+  mission   Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([missionId, skillId])
+}
+
+model Submission {
+  organizationId String?
+  id           String           @id @default(cuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missionId    String?
+  mission      Mission?         @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  type         String
+  text         String?          @db.Text
+  fileUrl      String?
+  fileName     String?
+  fileSize     Int?
+  mimeType     String?
+  externalUrl  String?
+  repoUrl      String?
+  aiDisclosure AiDisclosure     @default(NONE)
+  status       SubmissionStatus @default(PENDING)
+  attempts     Int              @default(0)
+  storageKey   String?
+  assessments  Assessment[]
+  mediaAssets  MediaAsset[]
+  mediaJob     MediaJob?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model Assessment {
+  organizationId String?
+  id            String       @id @default(cuid())
+  submissionId  String
+  submission    Submission   @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  agent         String
+  taskType      String
+  model         String
+  modelVersion  String?
+  promptVersion String?
+  rubricVersion String?
+  score         Float?
+  confidence    Float?
+  output        Json?        @default("{}")
+  evidence      Json?        @default("[]")
+  humanOverride Json?
+  finalDecision String?
+  costMinor     Int?
+  latencyMs     Int?
+  status        AiTaskStatus @default(COMPLETED)
+  createdAt     DateTime     @default(now())
+}
+
+model Evidence {
+  organizationId String?
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String
+  title       String
+  description String?  @db.Text
+  url         String?
+  skillId     String?
+  skill       Skill?   @relation(fields: [skillId], references: [id])
+  provenance  Json?    @default("{}")
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Credential {
+  organizationId String?
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicId        String           @unique
+  title           String
+  issuer          String
+  issueDate       DateTime
+  status          CredentialStatus @default(ACTIVE)
+  verificationUrl String?
+  supersedesId    String?
+  evidenceId      String?
+  assessmentId    String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Project {
+  organizationId String?
+  id          String             @id @default(cuid())
+  ownerId     String
+  owner       User               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  description String?            @db.Text
+  visibility  Visibility         @default(PUBLIC)
+  featured    Boolean            @default(false)
+  members     ProjectMember[]
+  tasks       ProjectTask[]
+  files       ProjectFile[]
+  milestones  ProjectMilestone[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model ProjectMember {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+
+  @@unique([projectId, userId])
+}
+
+model ProjectTask {
+  id         String    @id @default(cuid())
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title      String
+  status     String    @default("TODO")
+  assigneeId String?
+  dueAt      DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model ProjectFile {
+  organizationId String?
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  url       String
+  size      Int?
+  createdAt DateTime @default(now())
+}
+
+model ProjectMilestone {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  dueAt     DateTime?
+  completed Boolean   @default(false)
+}
+
+model Experience {
+  organizationId String?
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String
+  title        String
+  organization String?
+  startDate    DateTime?
+  endDate      DateTime?
+  verified     Boolean   @default(false)
+  verifiedBy   String?
+  description  String?   @db.Text
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Organization {
+  id            String               @id @default(cuid())
+  name          String
+  slug          String               @unique
+  type          String
+  description   String?              @db.Text
+  verified      Boolean              @default(false)
+  location      String?
+  website       String?
+  members       OrganizationMember[]
+  opportunities Opportunity[]
+  courses       Course[]
+  missions      Mission[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("MEMBER")
+
+  @@unique([organizationId, userId])
+}
+
+model Opportunity {
+  id             String             @id @default(cuid())
+  title          String
+  slug           String             @unique
+  description    String?            @db.Text
+  type           OpportunityType    @default(JOB)
+  workMode       WorkMode           @default(REMOTE)
+  location       String?
+  organizationId String?
+  organization   Organization?      @relation(fields: [organizationId], references: [id])
+  salaryMinor    Int?
+  currency       String             @default("USD")
+  deadline       DateTime?
+  status         String             @default("OPEN")
+  isSponsored    Boolean            @default(false)
+  skills         OpportunitySkill[]
+  applications   Application[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+model OpportunitySkill {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skillId       String
+  skill         Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  required      Boolean     @default(true)
+
+  @@unique([opportunityId, skillId])
+}
+
+model Application {
+  organizationId String?
+  id               String            @id @default(cuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityId    String
+  opportunity      Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status           ApplicationStatus @default(SUBMITTED)
+  coverLetter      String?           @db.Text
+  matchScore       Float?
+  matchExplanation String?           @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([userId, opportunityId])
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?  @db.Text
+  type        String
+  posts       Post[]
+  createdAt   DateTime @default(now())
+}
+
+model Post {
+  id          String     @id @default(cuid())
+  authorId    String
+  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  communityId String?
+  community   Community? @relation(fields: [communityId], references: [id])
+  title       String?
+  body        String     @db.Text
+  type        String     @default("DISCUSSION")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Mentorship {
+  organizationId String?
+  id          String    @id @default(cuid())
+  mentorId    String
+  mentor      User      @relation("Mentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  menteeId    String
+  mentee      User      @relation("Mentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  topic       String?
+  status      String    @default("PENDING")
+  scheduledAt DateTime?
+  notes       String?   @db.Text
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Wallet {
+  id           String              @id @default(cuid())
+  userId       String              @unique
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency     String              @default("USD")
+  balanceMinor Int                 @default(0)
+  pendingMinor Int                 @default(0)
+  transactions WalletTransaction[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+}
+
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  walletId    String
+  wallet      Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  amountMinor Int
+  currency    String
+  type        String
+  description String?
+  reference   String   @unique
+  createdAt   DateTime @default(now())
+}
+
+model Subscription {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan             String    @default("FREE")
+  status           String    @default("ACTIVE")
+  currentPeriodEnd DateTime?
+  provider         String?
+  providerId       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amountMinor    Int
+  currency       String
+  status         PaymentStatus @default(PENDING)
+  provider       String
+  providerRef    String?
+  idempotencyKey String        @unique
+  description    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?  @db.Text
+  data      Json?    @default("{}")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  organizationId String?
+  id         String       @id @default(cuid())
+  reporterId String
+  reporter   User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedId String?
+  reported   User?        @relation("Reported", fields: [reportedId], references: [id])
+  targetType String
+  targetId   String?
+  reason     String
+  details    String?      @db.Text
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model Dispute {
+  id          String        @id @default(cuid())
+  disputantId String
+  disputant   User          @relation("Disputant", fields: [disputantId], references: [id], onDelete: Cascade)
+  type        String
+  targetType  String
+  targetId    String?
+  status      DisputeStatus @default(OPEN)
+  evidence    Json?         @default("[]")
+  decision    String?       @db.Text
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model AuditLog {
+  organizationId String?
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String?
+  entityId   String?
+  metadata   Json?    @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([action, createdAt])
+}
+
+model FeatureFlag {
+  id         String   @id @default(cuid())
+  key        String   @unique
+  enabled    Boolean  @default(false)
+  rolloutPct Int      @default(0)
+  targeting  Json?    @default("{}")
+  updatedAt  DateTime @updatedAt
+}
+
+/// A placement: the record of an AI-set exam or an AI-run interview.
+///
+/// One table, two kinds, because a reviewer asks the same question of both —
+/// "what did this person actually demonstrate, and can I see it?" — and splitting
+/// them would double every list query without teaching anyone anything.
+///
+/// `status` is deliberately about *review*, not about pass/fail: an exam can be
+/// passed and still be unreviewed. Only REVIEWED results appear on a passport,
+/// and only a human may set REVIEWED.
+model Placement {
+  organizationId String?
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind    String // EXAM | INTERVIEW
+  subject String // "Physics", "Junior video editor"
+  level   String? // foundation | intermediate | advanced
+
+  // Score is stored as a ratio so exam (marks) and interview (coverage) can be
+  // compared in one column without pretending they mean the same thing.
+  score  Float // 0..1
+  passed Boolean
+
+  /// Full transcript / per-item marking. Never summarised away — a reviewer
+  /// needs the evidence that produced the number, not just the number.
+  detail Json @default("{}")
+
+  status       PlacementStatus @default(PENDING_REVIEW)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?         @db.Text
+
+  /// What the person says this was for, so a reviewer has context.
+  intent    String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([kind, subject])
+}
+
+model AiTask {
+  organizationId String?
+  id        String       @id @default(cuid())
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id])
+  agent     String
+  taskType  String
+  model     String
+  status    AiTaskStatus @default(QUEUED)
+  input     Json?        @default("{}")
+  output    Json?
+  costMinor Int?
+  latencyMs Int?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+/// A tutoring conversation. Separate from generic AI chat because a tutor
+/// session is scoped to a lesson and cites the lesson's own material.
+model TutorThread {
+  organizationId String?
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String?
+  title     String
+  mode      String         @default("EXPLAIN") // EXPLAIN | QUIZ | HINT | PLAN
+  messages  TutorMessage[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model TutorMessage {
+  id        String      @id @default(cuid())
+  threadId  String
+  thread    TutorThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      String // user | tutor
+  body      String      @db.Text
+  citations Json        @default("[]") // lesson sections or resources the answer came from
+  createdAt DateTime    @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+model AiMemory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  layer     String
+  key       String
+  value     Json?    @default("{}")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, layer, key])
+}
+
+model SearchHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query     String
+  intent    String?
+  createdAt DateTime @default(now())
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query     String
+  frequency String   @default("WEEKLY")
+  channel   String   @default("IN_APP")
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────── Media pipeline ─────────────────────────
+enum MediaJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum MediaAssetKind {
+  PROXY
+  KEYFRAME
+  THUMBNAIL
+  AUDIO
+  TRANSCRIPT
+  SCENE_REPORT
+}
+
+model MediaAsset {
+  organizationId String?
+  id           String         @id @default(cuid())
+  submissionId String
+  submission   Submission     @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  kind         MediaAssetKind
+  storageKey   String
+  publicUrl    String?
+  mimeType     String
+  sizeBytes    Int
+  orderIndex   Int            @default(0)
+  atSec        Float?
+  sha256       String?
+  metadata     Json?          @default("{}")
+  createdAt    DateTime       @default(now())
+
+  @@index([submissionId, kind])
+}
+
+model MediaJob {
+  id           String         @id @default(cuid())
+  submissionId String         @unique
+  submission   Submission     @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  status       MediaJobStatus @default(QUEUED)
+  stage        String         @default("queued")
+  progress     Int            @default(0)
+  attempts     Int            @default(0)
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  durationMs   Int?
+  error        String?
+  result       Json?          @default("{}")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ───────────────────────── Portfolio Reel (auto showreel) ─────────────────────────
+model PortfolioReel {
+  organizationId String?
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String         @default("Showreel")
+  status      MediaJobStatus @default(QUEUED)
+  /// Ordered picks with the reason each clip was chosen — the "why", not just the reel.
+  plan        Json           @default("{}")
+  targetSec   Int            @default(60)
+  durationSec Float?
+  storageKey  String?
+  sizeBytes   Int?
+  error       String?
+  renderMs    Int?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+// ───────────────────────── Semantic search ─────────────────────────
+model Embedding {
+  id         String   @id @default(cuid())
+  entityType String
+  entityId   String
+  model      String
+  dim        Int
+  vector     Float[]
+  content    String   @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([entityType, entityId, model])
+  @@index([entityType])
+}
+
+// ───────────────────────── MFA / sessions ─────────────────────────
+model MfaCredential {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretCipher  String
+  secretIv      String
+  secretTag     String
+  confirmedAt   DateTime?
+  recoveryCodes String[]  @default([])
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+enum PlacementStatus {
+  PENDING_REVIEW
+  REVIEWED
+  NEEDS_MORE_EVIDENCE
+  DECLINED
+}

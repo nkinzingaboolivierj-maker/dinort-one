@@ -1,0 +1,239 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===========================================================================
+   DDL 2.0 — "Editorial Precision"
+   A single token layer drives colour, type, motion and depth. Everything below
+   is either a token, a base style, or a component class used across the app.
+   =========================================================================== */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+}
+
+:root {
+  --font-sans: "Inter";
+  --font-display: "Fraunces";
+  --font-mono: "JetBrains Mono";
+
+  /* Light — paper, not pure white; ink, not pure black. */
+  --canvas: 250 251 253;
+  --surface: 255 255 255;
+  --raised: 255 255 255;
+  --line: 226 232 241;
+  --line-strong: 203 214 230;
+  --body: 41 61 91;
+  --muted: 105 121 145;
+  --heading: 11 19 32;
+  --brand: 11 19 32;
+  --brand-fg: 255 255 255;
+  --accent: 41 61 91;        /* slate — replaces the brass gold */
+  --accent-fg: 255 255 255;
+  --focus: 58 95 158;
+
+  /* Not the old flat --dinort-navy: kept as an alias for older inline styles. */
+  --dinort-navy: #0b1320;
+}
+
+.dark {
+  /* Dark — the same navy family, lit from above, never true black. */
+  --canvas: 8 12 19;
+  --surface: 15 21 31;
+  --raised: 21 29 42;
+  --line: 32 43 60;
+  --line-strong: 48 62 84;
+  --body: 190 202 219;
+  --muted: 137 152 174;
+  --heading: 240 244 250;
+  --brand: 236 241 248;
+  --brand-fg: 11 19 32;
+  --accent: 154 178 214;      /* slate, lifted for dark */
+  --accent-fg: 11 19 32;
+  --focus: 122 160 214;
+}
+
+@layer base {
+  * {
+    border-color: rgb(var(--line));
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: rgb(var(--canvas));
+    color: rgb(var(--body));
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.625rem;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+    font-variation-settings: "opsz" 16;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Fraunces carries the product's voice: display sizes only, never body copy. */
+  h1, h2, h3, .font-display {
+    color: rgb(var(--heading));
+    font-family: var(--font-display), Georgia, serif;
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 0, "WONK" 0;
+  }
+
+  h1 { @apply text-4xl sm:text-5xl; font-weight: 560; }
+  h2 { @apply text-3xl; font-weight: 560; }
+  h3 { @apply text-xl; font-weight: 580; }
+
+  p { text-wrap: pretty; }
+
+  ::selection { background: rgb(var(--accent) / 0.28); }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--focus));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Numerals line up in tables and metrics — a small thing that reads as craft. */
+  .tabular, table, .metric { font-variant-numeric: tabular-nums; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ---- Layout ---------------------------------------------------------- */
+  .shell { @apply mx-auto w-full max-w-shell px-5 sm:px-8 lg:px-10; }
+  .prose-dinort { @apply max-w-prose text-base leading-relaxed; }
+
+  /* ---- Surfaces -------------------------------------------------------- */
+  .surface {
+    @apply rounded-lg border shadow-hairline;
+    background-color: rgb(var(--surface));
+    border-color: rgb(var(--line));
+  }
+  .surface-raised {
+    @apply rounded-xl border shadow-md;
+    background-color: rgb(var(--raised));
+    border-color: rgb(var(--line));
+  }
+  /* Hairline separator that fades at both ends — used instead of hard rules. */
+  .rule {
+    @apply h-px w-full border-0;
+    background: linear-gradient(90deg, transparent, rgb(var(--line-strong)), transparent);
+  }
+
+  /* ---- Eyebrow / label ------------------------------------------------- */
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    color: rgb(var(--muted));
+    letter-spacing: 0.16em;
+  }
+  .mono-label {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    text-transform: uppercase;
+    color: rgb(var(--muted));
+    letter-spacing: 0.14em;
+  }
+
+  /* ---- Focus ring reused on interactive elements ----------------------- */
+  .ring-focus { @apply outline-none; }
+  .ring-focus:focus-visible { box-shadow: 0 0 0 2px rgb(var(--canvas)), 0 0 0 4px rgb(var(--focus) / 0.45); }
+
+  /* ---- Skip link (accessibility, but styled so it feels considered) ---- */
+  .skip {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:px-4 focus:py-2 focus:text-sm;
+  }
+  .skip:focus { background-color: rgb(var(--brand)); color: rgb(var(--brand-fg)); }
+
+  /* ---- Metric readout -------------------------------------------------- */
+  .metric-value {
+    font-family: var(--font-display), Georgia, serif;
+    font-size: 2.5rem;
+    color: rgb(var(--heading));
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+  }
+  .metric-label { @apply mt-1 text-xs text-muted; }
+
+  /* ---- Data bar -------------------------------------------------------- */
+  .data-track { @apply h-1.5 w-full overflow-hidden rounded-full; background-color: rgb(var(--line)); }
+  .data-fill {
+    @apply h-full rounded-full;
+    transform-origin: left center;
+    animation: growBar 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+
+  /* ---- Skeleton -------------------------------------------------------- */
+  .skeleton {
+    @apply rounded-md;
+    background-color: rgb(var(--line) / 0.7);
+    background-image: linear-gradient(90deg, transparent, rgb(var(--surface) / 0.65), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s linear infinite;
+  }
+}
+
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+  .text-pretty { text-wrap: pretty; }
+
+  /* Optically aligned display text: slight negative tracking as size grows. */
+  .display-tight { letter-spacing: -0.035em; font-weight: 560; }
+
+  /* Grain — a very subtle paper texture behind hero sections. */
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  }
+  .dark .grain::before { mix-blend-mode: screen; opacity: 0.22; }
+
+  /* Edge-to-edge hairline that ignores the container padding. */
+  .bleed-x { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+
+  .mask-fade-b { mask-image: linear-gradient(180deg, #000 60%, transparent); }
+}
+
+/* ---- Print ------------------------------------------------------------- */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; color: #000; }
+}

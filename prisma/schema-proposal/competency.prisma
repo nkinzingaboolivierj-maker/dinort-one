@@ -1,0 +1,167 @@
+// PROPOSED — NOT MIGRATED.
+// This environment has no PostgreSQL and no node_modules, so this file has not been
+// applied. It is a design with integrity rules, to be reviewed before `prisma migrate`.
+//
+// Deliberate: no duplicate of Skill / Evidence / Credential / Assessment.
+// Evidence rows are referenced by id and keep using the existing `provenance` JSON.
+
+enum StandardStatus {
+  DRAFT
+  INTERNAL_REVIEW
+  TECHNICAL_REVIEW
+  EXTERNAL_VALIDATION
+  APPROVED_FOR_DINORT_USE
+  PUBLISHED
+  SUPERSEDED
+  RETIRED
+}
+
+enum ProvenanceKind {
+  OFFICIAL_EXTERNAL
+  DINORT_DRAFT
+  EMPLOYER_DEFINED
+  INSTITUTION_DEFINED
+}
+
+enum AssessmentOutcome {
+  COMPETENT
+  NOT_YET_COMPETENT
+  MORE_EVIDENCE_REQUIRED
+  ASSESSMENT_PENDING
+  REASSESSMENT_REQUIRED
+  REFERRED_FOR_REVIEW
+}
+
+model CompetencyFramework {
+  id            String   @id @default(cuid())
+  country       String
+  name          String
+  levels        Int
+  sourceId      String?
+  awardingBodies Json?
+  standards     CompetencyStandard[]
+  @@unique([country, name])
+}
+
+model Occupation {
+  id          String   @id @default(cuid())
+  name        String
+  sector      String?
+  industry    String?
+  standards   CompetencyStandard[]
+}
+
+model CompetencyStandard {
+  id                    String   @id @default(cuid())
+  occupationId          String
+  occupation            Occupation @relation(fields: [occupationId], references: [id])
+  frameworkId           String
+  framework             CompetencyFramework @relation(fields: [frameworkId], references: [id])
+  qualificationCode     String?
+  qualificationTitle    String?
+  levelReference        Int?
+  levelClaim            String   @default("REFERENCE_ONLY")
+  version               Int      @default(1)
+  status                StandardStatus @default(DRAFT)
+  validationStatus      String   @default("UNVERIFIED_DINORT_DRAFT")
+  externalValidationBody String?
+  externalValidationAt  DateTime?
+  frozen                Boolean  @default(false)
+  usedInAssessment      Boolean  @default(false)
+  supersedesId          String?
+  reviewDate            DateTime?
+  units                 CompetencyUnit[]
+  authorisations        AssessorAuthorisation[]
+  decisions             AssessmentDecision[]
+  @@unique([qualificationCode, version])
+  @@index([status])
+}
+
+model CompetencyUnit {
+  id            String   @id @default(cuid())
+  standardId    String
+  standard      CompetencyStandard @relation(fields: [standardId], references: [id], onDelete: Cascade)
+  code          String
+  title         String
+  purpose       String?  @db.Text
+  provenance    ProvenanceKind
+  importedDetail String? // "title_only" when the source text was not imported
+  sourceId      String?
+  sourceStatus  String?
+  evidenceRequirements Json?
+  elements      CompetencyElement[]
+  @@unique([standardId, code])
+}
+
+model CompetencyElement {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      CompetencyUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  title     String
+  criteria  PerformanceCriterion[]
+}
+
+model PerformanceCriterion {
+  id             String   @id @default(cuid())
+  elementId      String
+  element        CompetencyElement @relation(fields: [elementId], references: [id], onDelete: Cascade)
+  code           String
+  statement      String   @db.Text
+  provenance     ProvenanceKind @default(DINORT_DRAFT)
+  requiresExpertValidation Boolean @default(true)
+  evidenceTypes  String[]
+  minItems       Int      @default(1)
+  maxAgeDays     Int?
+  requiresSupervisor Boolean @default(false)
+  insufficientRules  String[]
+  @@unique([elementId, code])
+}
+
+model AssessorAuthorisation {
+  id         String   @id @default(cuid())
+  userId     String
+  standardId String
+  standard   CompetencyStandard @relation(fields: [standardId], references: [id], onDelete: Cascade)
+  authorisedAt DateTime @default(now())
+  expiresAt  DateTime?
+  @@unique([userId, standardId])
+  @@index([standardId])
+}
+
+model AssessmentDecision {
+  id              String   @id @default(cuid())
+  standardId      String
+  standard        CompetencyStandard @relation(fields: [standardId], references: [id])
+  standardVersion Int
+  learnerId       String
+  assessorId      String
+  outcome         AssessmentOutcome
+  note            String?  @db.Text
+  aiAssist        Json?
+  createdAt       DateTime @default(now())
+  results         AssessmentCriterionResult[]
+  @@index([learnerId, standardId])
+  @@index([assessorId])
+}
+
+model AssessmentCriterionResult {
+  id           String   @id @default(cuid())
+  decisionId   String
+  decision     AssessmentDecision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  criterionCode String
+  met          Boolean
+  state        String
+  evidenceIds  String[]
+  @@unique([decisionId, criterionCode])
+}
+
+model RplProfile {
+  id              String   @id @default(cuid())
+  country         String
+  sourceId        String
+  effectiveFrom   DateTime
+  verifiedAt      DateTime
+  appliesToLevels Int[]
+  config          Json     // eligibility, documents, methods, panel, appeals — versioned
+  @@unique([country, id])
+}
