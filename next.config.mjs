@@ -1,6 +1,16 @@
+import path from "node:path";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@": path.resolve(process.cwd(), "src"),
+      "@content": path.resolve(process.cwd(), "prisma"),
+    };
+    return config;
+  },
   images: { remotePatterns: [{ protocol: "https", hostname: "**" }] },
   experimental: {
     // Page-data collection was hanging on this host (2 GB RAM, no swap) because
